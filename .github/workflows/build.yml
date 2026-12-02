@@ -1,0 +1,35 @@
+name: Build VST3
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Configure CMake
+        working-directory: SpectralFusion
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DSF_COPY_AFTER_BUILD=OFF
+
+      - name: Build VST3
+        working-directory: SpectralFusion
+        run: cmake --build build --config Release --parallel
+
+      - name: Collect and sign VST3 bundles
+        run: |
+          mkdir -p dist
+          find SpectralFusion/build -name "*.vst3" -type d -exec codesign --force --deep --sign - {} \; -exec cp -R {} dist/ \;
+          ls -la dist
+
+      - name: Upload VST3 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SpectralFusion-macOS-VST3
+          path: dist/*.vst3
